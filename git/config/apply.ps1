@@ -34,11 +34,21 @@ function Capture-GlobalStateSansIncludes {
     Capture-GlobalState | Where-Object { $_ -notmatch "^include\." -and $_ -notmatch "^includeif\." }
 }
 
-# Step 1: Read and store the current state of ~/.gitconfig
+function Capture-BaseState {
+    git config --file "$GITCONFIG_BASE" --list --includes
+}
+
+function Capture-BaseStateSansIncludes {
+    Capture-BaseState | Where-Object { $_ -notmatch "^include\." -and $_ -notmatch "^includeif\." }
+}
+
+# Step 1: Read and store the existing state of ~/.gitconfig
 $EXISTING_STATE = (Capture-GlobalState | Sort-Object) -join "`n"
 
-# Step 3: Capture the global state after copying init
-$TARGET_STATE = (Capture-GlobalStateSansIncludes | Sort-Object) -join "`n"
+# Step 2: Capture base state, dropping includes, _AFTER_ following them!
+$TARGET_STATE = (Capture-BaseStateSansIncludes | Sort-Object) -join "`n"
+
+# WIP >>>
 
 # Step 4: Empty ~/.gitconfig to get a clean slate
 Remove-Item $GITCONFIG # Windows is not happy if it's just an empty file.. so completely remove it

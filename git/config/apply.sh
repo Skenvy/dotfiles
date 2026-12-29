@@ -34,11 +34,21 @@ capture-global-state-sans-includes(){
   echo "$(capture-global-state)" | grep -v "^include\." | grep -v "^includeif\."
 }
 
-# Step 1: Read and store the current state of ~/.gitconfig
+capture-base-state(){
+  echo "$(git config --file "$GITCONFIG_BASE" --list --includes)"
+}
+
+capture-base-state-sans-includes(){
+  echo "$(capture-base-state)" | grep -v "^include\." | grep -v "^includeif\."
+}
+
+# Step 1: Read and store the existing state of ~/.gitconfig
 EXISTING_STATE="$(capture-global-state | sort)"
 
-# Step 3: Capture the global state after copying init
-TARGET_STATE="$(capture-global-state-sans-includes | sort)"
+# Step 2: Capture base state, dropping includes, _AFTER_ following them!
+TARGET_STATE="$(capture-base-state-sans-includes | sort)"
+
+# WIP >>>
 
 # Step 4: Empty ~/.gitconfig to get a clean slate
 > "$GITCONFIG"
