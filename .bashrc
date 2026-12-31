@@ -113,13 +113,65 @@ ps1_style_git() {
 # resolution of paths set in includeif directives. Our global gitconfig is NOT
 # checked in, but rather, is managed by a process -- see ./git/config/README.md
 chk_gitconfig_applicability() {
-    if [[ "$PWD" != "$__LAST_DIR" ]]; then
-        __LAST_DIR="$PWD"
-        VERBOSE=FALSE EVAL_ONLY=TRUE ~/git/config/apply.sh &&
-        __GITCONFIG_APPLICABLE=$? || __GITCONFIG_APPLICABLE=$?
-    fi
+  # for various "includeif" reasons, turn on checking, but, default false
+  _chk=false
+  if [[ "$PWD" != "$__LAST_DIR" ]]; then
+      __LAST_DIR="$PWD"
+      _chk=true
+  fi
+  # Lastly; always re-do the check after it fails until it gets fixed again.
+  [[ $__GITCONFIG_APPLICABLE -ne 0 ]] && _chk=true || :
+  if [[ "$_chk" == "true" ]]; then
+    VERBOSE=FALSE EVAL_ONLY=TRUE ~/git/config/apply.sh &&
+    __GITCONFIG_APPLICABLE=$? || __GITCONFIG_APPLICABLE=$?
+  fi
 }
+
+# Running this once, the first time, on shell start, is enough to provide a
+# warning on each new session if there's been drift since the last sync, with
+# any include.path, but does not sufficiently cover includeif resolution.
+#
+# If you only use include and not includeif, and you would _otherwise_ remember
+# to manually run the sync when you actively edit any of your git config +
+# inclusions, then this should be enough to cover you.
 chk_gitconfig_applicability
+
+# If you use includeif, however, you will need re-sync visibility on any change
+# that could alter the resolution of an includeif directive. It's worth noting
+# that, given this is done entirely to support a gitconfig setup that uses
+# include working within devcontainers, that, there's a ceiling to _how clean_
+# we can make this, and, it's a pretty low ceiling.. set mostly by the
+# unfortunate fact that the values used to determine whether an includeif is
+# active or not, most will be different inside a devcontainer. That is to say,
+# there isn't really any path to a completely clean implementation of resolving
+# includeif inside of a devcontainer. Even if you set up bind mounts and used
+# the lifecycle goals / entrypoints to ensure all your includeif target paths
+# were correctly copied to a devcontainer image.. you'd still have the problem
+# that things like the worktree or gitdir folder location, would be totally
+# different inside the container.
+#
+# Besides the future possibility of a daemon built to receive requests to
+# resolve includeif config outside the container and pass it in, no solution
+# exists that can cleanly access all the relevant details that includeif can
+# resolve on, much less also be able to do so in real time, inside the container
+# AND especially also maintain that capability AFTER the container has started..
+# Every possible solution at the moment is only half a solution that sacrifices
+# a fair amount of the functionality of includeif anyway. But most solutions
+# I've seen do pick the option of concretising a global config at the point in
+# time of creating the devcontainer such that a config with all the current
+# settings hard-coded gets passed in. So I favour a solution for THIS here,
+# which simply provides a reminder when it detects that you need to re-sync
+# locally. Of course this isn't an optimal solution if you use includeif a lot
+# during local development and rapidly switch back and forth between shells.
+# But it IS a solution that lets you keep and resolve your includeif targets
+# without relying on being able to add bind mounts or init scripts to someone
+# elses devcontainer build.
+#
+# It's a bit of a janky way of handling it, but to indicate when a re-sync is
+# needed to align the ~/.gitconfig with what the base config would currently
+# resolve to (with includeif), we can re-run the check every prompt, and have
+# the checker determine if it needs to run internally. At the moment this is
+# just an example of how to handle this, so only re-checks each dir change.
 PROMPT_COMMAND="chk_gitconfig_applicability${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
 
 ps1_gitconf() {
