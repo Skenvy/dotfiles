@@ -72,7 +72,9 @@ fi
 # time dynamically, so the ANSI escape 0x1B is preserved.
 source-existing-file ~/.bash_formatting
 
-# Add two colours from the 256C that we don't have in the default formatting.
+# Add three colours from the 256C that we don't have in the default formatting.
+ANSI_ESCFMT_TEXT_256C_51m=$(printf "\e[38;5;51m") # "Cyan"
+X_256C_TEXT_CYAN="$ANSI_ESCFMT_TEXT_256C_51m"
 ANSI_ESCFMT_TEXT_256C_129m=$(printf "\e[38;5;129m") # "Purple"
 X_256C_TEXT_PURPLE="$ANSI_ESCFMT_TEXT_256C_129m"
 ANSI_ESCFMT_TEXT_256C_226m=$(printf "\e[38;5;226m") # "Yellow"
@@ -105,6 +107,30 @@ ps1_style_git() {
     fi
     echo "$style_if_home$style_if_status"
   fi
+}
+
+# Run a global gitconfig applicability evaluation script on changes that affect
+# resolution of paths set in includeif directives. Our global gitconfig is NOT
+# checked in, but rather, is managed by a process -- see ./git/config/README.md
+chk_gitconfig_applicability() {
+    if [[ "$PWD" != "$__LAST_DIR" ]]; then
+        __LAST_DIR="$PWD"
+        VERBOSE=FALSE EVAL_ONLY=TRUE ~/git/config/apply.sh &&
+        GITCONFIG_APPLICABLE=$? || GITCONFIG_APPLICABLE=$?
+    fi
+}
+chk_gitconfig_applicability
+PROMPT_COMMAND="chk_gitconfig_applicability${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+
+ps1_gitconfig_applicable() {
+  style="$SGR_SET_ITALIC"
+  if [ $GITCONFIG_APPLICABLE -eq 0 ]; then
+    contents="(~/.gitconfig)"
+  else
+    style="$style$SGR_SET_INVERTED"
+    contents="(run ~/git/config/apply.sh to re-sync ~/.gitconfig)"
+  fi
+  echo "$style$contents"
 }
 
 # $SHLVL for prompt
@@ -141,7 +167,8 @@ PS1='${debian_chroot:+($debian_chroot)}\
 \[${SGR_TEXT_BLUE}${SGR_SET_BOLD}\]\w\[${SGR_RESET_DEFAULT}\]:\
 \[${XTERM_TEXT_RED}$(ps1_style_git)\]$(ps1_git_branch)\[${SGR_RESET_DEFAULT}\]:\
 \[${X_256C_TEXT_YELLOW}\]$(prompt_shlvl)\[${SGR_RESET_DEFAULT}\]:\
-\[${X_256C_TEXT_PURPLE}\]$(prompt_shopts)\[${SGR_RESET_DEFAULT}\]\$ '
+\[${X_256C_TEXT_PURPLE}\]$(prompt_shopts)\[${SGR_RESET_DEFAULT}\]:\
+\[${XTERM_TEXT_CYAN}$(ps1_gitconfig_applicable)\[${SGR_RESET_DEFAULT}\]\$ '
 else
     PS1='${debian_chroot:+($debian_chroot)}\u@\h:\w:$(ps1_git_branch):$(prompt_shlvl):$(prompt_shopts)\$ '
 fi
