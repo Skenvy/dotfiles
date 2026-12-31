@@ -116,21 +116,26 @@ chk_gitconfig_applicability() {
     if [[ "$PWD" != "$__LAST_DIR" ]]; then
         __LAST_DIR="$PWD"
         VERBOSE=FALSE EVAL_ONLY=TRUE ~/git/config/apply.sh &&
-        GITCONFIG_APPLICABLE=$? || GITCONFIG_APPLICABLE=$?
+        __GITCONFIG_APPLICABLE=$? || __GITCONFIG_APPLICABLE=$?
     fi
 }
 chk_gitconfig_applicability
 PROMPT_COMMAND="chk_gitconfig_applicability${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
 
-ps1_gitconfig_applicable() {
-  style="$SGR_SET_ITALIC"
-  if [ $GITCONFIG_APPLICABLE -eq 0 ]; then
-    contents="(~/.gitconfig)"
+ps1_gitconf() {
+  if [ $__GITCONFIG_APPLICABLE -eq 0 ]; then
+    echo "(~/.gitconfig)"
   else
-    style="$style$SGR_SET_INVERTED"
-    contents="(run ~/git/config/apply.sh to re-sync ~/.gitconfig)"
+    echo "(run ~/git/config/apply.sh to re-sync ~/.gitconfig)"
   fi
-  echo "$style$contents"
+}
+
+ps1_style_gitcnf() {
+  style="$SGR_SET_ITALIC"
+  if [ $__GITCONFIG_APPLICABLE -ne 0 ]; then
+    style="$style$SGR_SET_INVERTED$SGR_SET_BOLD"
+  fi
+  echo "$style"
 }
 
 # $SHLVL for prompt
@@ -168,9 +173,10 @@ PS1='${debian_chroot:+($debian_chroot)}\
 \[${XTERM_TEXT_RED}$(ps1_style_git)\]$(ps1_git_branch)\[${SGR_RESET_DEFAULT}\]:\
 \[${X_256C_TEXT_YELLOW}\]$(prompt_shlvl)\[${SGR_RESET_DEFAULT}\]:\
 \[${X_256C_TEXT_PURPLE}\]$(prompt_shopts)\[${SGR_RESET_DEFAULT}\]:\
-\[${XTERM_TEXT_CYAN}$(ps1_gitconfig_applicable)\[${SGR_RESET_DEFAULT}\]\$ '
+\[${XTERM_TEXT_CYAN}$(ps1_style_gitcnf)\]$(ps1_gitconf)\[${SGR_RESET_DEFAULT}\]\
+\$ '
 else
-    PS1='${debian_chroot:+($debian_chroot)}\u@\h:\w:$(ps1_git_branch):$(prompt_shlvl):$(prompt_shopts)\$ '
+    PS1='${debian_chroot:+($debian_chroot)}\u@\h:\w:$(ps1_git_branch):$(prompt_shlvl):$(prompt_shopts):$(ps1_gitconf)\$ '
 fi
 unset color_prompt force_color_prompt
 

@@ -123,6 +123,9 @@ if [ "$EXISTING_STATE" != "$TARGET_STATE" ]; then
     git config --file "$GITCONFIG" "$key" "$value"
   done
   echo "✅  Finished applying the target state to ${GITCONFIG/#$HOME/\~}"
+  # If this is used in tandem with a bashrc that uses __GITCONFIG_APPLICABLE,
+  # to signal that this should be run, make sure to 0 it here on running this
+  __GITCONFIG_APPLICABLE=0
 else
   if [[ "$EVAL_ONLY" == "TRUE" ]]; then
     eval "$SAVED_OPTS"
